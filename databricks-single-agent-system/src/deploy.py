@@ -24,7 +24,7 @@ def run_deployment():
     logged_agent_info = mlflow.pyfunc.log_model(
       artifact_path="agent",
       python_model=CODE_PATH,
-      code_paths=["src"],
+      code_paths=["src/core", "src/mlflow_utils"],
       pip_requirements=["-r requirements.txt"],
     )
 

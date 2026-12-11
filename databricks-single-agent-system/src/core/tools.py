@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from langchain.tools import tool
 
 logger = logging.getLogger(__name__)
@@ -101,10 +101,10 @@ ABUSEIPDB_API_RESPONSES = {
 @tool
 def get_current_time() -> str:
     """
-    Returns the current date and time in ISO format.
+    Returns the current UTC date and time in ISO format.
     Use this when the user asks for the current time or date.
     """
-    now = datetime.now().isoformat()
+    now = datetime.now(timezone.utc).isoformat()
     logger.info(f"Tool get_current_time called: {now}")
     return now
 

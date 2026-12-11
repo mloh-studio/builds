@@ -1,112 +1,158 @@
-# Single Agent System
+# Single agent system
 
-This project implements a Single Agent System (Cybersecurity Investigation) using LangGraph and MLflow. It serves as a foundational building block for the **AgentOps lifecycle**, providing a standardised path from local development to production deployment on Databricks Mosaic AI.
+A cybersecurity investigation agent built with LangGraph and MLflow, taken from
+local development to a Databricks Model Serving endpoint. It covers the steps
+of an agent's life cycle on Databricks: build and debug it locally, test its
+tools, evaluate its answers with LLM judges, register it in Unity Catalog and
+deploy it.
 
 ## Prerequisites
 
-- **Databricks Workspace**: A Databricks environment (works with Standard, Premium, or the [Databricks Free Trial/Community Edition](https://www.databricks.com/try-databricks)).
-  - *Note: While configured for Databricks Foundation Models, the system is modular and can be modified to use any MLflow-supported LLM provider (OpenAI, Anthropic, etc.) by updating the `ChatDatabricks` implementation.*
-- **Databricks CLI**: Configured with a local profile for authentication.
-- **Python 3.11+** and [`uv`](https://github.com/astral-sh/uv) for dependency management.
-- **Make**: Used for automating development tasks and running the project's `Makefile` commands.
+- A Databricks workspace with Unity Catalog and Model Serving.
+  - The agent calls the `databricks-gpt-oss-120b` model that Databricks
+    provides in each workspace. You can change it with `DBX_LLM_ENDPOINT_NAME`,
+    or swap `ChatDatabricks` in `src/core/agent_factory.py` for any LLM that
+    LangChain supports.
+- The Databricks CLI, logged in with a profile (`databricks auth login`).
+- Python 3.11+ and [`uv`](https://github.com/astral-sh/uv).
+- `make`.
 
-## Development Lifecycle
-
-This repository facilitates the developmentlifecycle of an AI Agent on the Databricks platform:
+## Development life cycle
 
 <p align="center">
-  <img src="docs/lifecycle.png" alt="AgentOps Lifecycle" width="300">
+  <img src="docs/lifecycle.png" alt="Agent development life cycle" width="300">
 </p>
 
-1. **Development (Local)**:
-    - Iterate on agent logic using **LangGraph** for state management.
-    - Define tools in `src/core/tools.py` and prompts in `src/core/prompts.py`.
-    - Use `langgraph dev` for a local visual debugger and the [LangChain Agent Chat UI](https://docs.langchain.com/oss/python/langchain/ui) to visualise agent interactions.
-2. **Testing & Evaluation**:
-    - **Unit Tests**: Validate individual tool logic.
-    - **Integration Tests**: Use **LLM-as-a-judge** to evaluate agent trajectories and responses against ground truth datasets. Results are logged to the MLflow experiment, enabling review within Databricks as a first-class citizen of the platform.
-3. **Logging & Versioning**:
-    - Use **MLflow** to log the agent code, configuration, and dependencies as a "Model".
-    - Register the model in **Unity Catalog** for governance and version control.
-4. **Deployment**:
-    - Deploy the registered model to a **Mosaic AI Agent Framework** endpoint that handles scaling and security.
+1. **Develop locally.**
+   - The agent is a LangGraph graph.
+   - Tools are in `src/core/tools.py` and the system prompt is in `src/core/prompts.py`.
+   - `make run-local` starts `langgraph dev` and opens the
+     [Agent Chat UI](https://docs.langchain.com/oss/python/langchain/ui), so you
+     can chat with the agent and watch each step.
+2. **Test and evaluate.**
+   - Unit tests check the tools on their own.
+   - The evaluation runs the agent on sample requests and scores the answers
+     with LLM judges from MLflow 3. The results go to an MLflow experiment in
+     your workspace, where you can review each answer and its score.
+3. **Log and register.** MLflow logs the agent's code, settings and
+   dependencies as a model and registers it in Unity Catalog.
+4. **Deploy.** `databricks.agents.deploy()` serves the registered model on a
+   Model Serving endpoint that scales to zero when idle, and creates a review
+   app where people can chat with it.
 
-## Project Structure
+## Project structure
 
-- `src/`: Main source code.
-  - `agent.py`: Agent definition and MLflow model entry point.
-  - `deploy.py`: Deployment script to log and register the model to MLflow/Unity Catalog.
-  - `core/`: Core logic and configuration.
-    - `config.py`: Configuration management using Pydantic Settings.
-    - `agent_factory.py`: Factory for creating agent instances.
-    - `tools.py`: Tool definitions (e.g., IP reputation check, time).
-    - `prompts.py`: System prompts for the agent.
-  - `mlflow_helpers/`: Utilities for MLflow integration.
+- `src/agent_system.py`: builds the agent and wraps it for MLflow. MLflow
+  logs this file as the model.
+- `src/deploy.py`: logs the model, registers it in Unity Catalog and deploys it.
+- `src/core/`
+  - `config.py`: settings, read from `.env` or environment variables.
+  - `agent_factory.py`: creates the agent.
+  - `tools.py`: the agent's tools.
+  - `prompts.py`: the system prompt.
+- `src/mlflow_utils/responses_agent.py`: wraps the LangGraph agent as an
+  MLflow `ResponsesAgent`, the interface that Databricks agent endpoints use.
+- `tests/unit/`: tool tests.
+- `tests/evaluation/`: the LLM-judge evaluation.
 
-## Agent Capabilities & Tools
+## What the agent does
 
-The agent is designed as a **Cybersecurity Investigation Assistant**. It follows a ReAct (Reasoning and Acting) pattern to help analysts investigate potential security threats.
-
-### Use Case: IP Investigation
-
-The agent can take a suspicious IP address and perform a multi-step investigation to determine its risk level and origin. It uses its reasoning capabilities to decide which tool to call based on the information gathered.
+The agent helps a security analyst look into a suspicious IP address. It
+decides which tool to call, reads the result and writes a short report with a
+risk level, the main findings and the next steps.
 
 ### Tools
 
-- **IP Reputation Check**: Queries a database (mocked) to retrieve safety scores, known associations with malware, and geographical information for a given IP.
-- **Current Time**: Provides the agent with the current UTC time to help contextualise logs and event timestamps.
+- **IP reputation check:** returns an abuse score, the owner, the country and
+  the report history for an IP address.
+- **Current time:** returns the current UTC time, so the report can say when
+  the check was made.
 
-### Mocking & Data
+### Mock data
 
-To ensure the system is runnable out-of-the-box without requiring external API keys (like VirusTotal or AlienVault), the tools in `src/core/tools.py` currently use **mocked responses**.
-
-- The IP reputation tool returns predefined JSON payloads for specific test IPs.
-- This allows for consistent integration testing and demonstration of the development lifecycle without external dependencies.
+The IP reputation tool returns fixed AbuseIPDB-style answers for five IP
+addresses, so the project runs without an API key and the tests give the same
+result each time. Any other IP address returns "not in database".
 
 ## Setup
 
-1. **Install Dependencies**:
+1. Install the dependencies:
 
    ```bash
    make install
    ```
 
-2. **Configuration**:
+2. Copy `.env.example` to `.env` and set your profile. MLflow 3.7 doesn't read
+   `DATABRICKS_CONFIG_PROFILE` when the tracking URI is just `databricks`, so
+   put the profile name in both MLflow URIs as well:
 
-   Create a `.env` file in the root directory, refer to .env.example file.
+   ```bash
+   DATABRICKS_CONFIG_PROFILE=<profile>
+   MLFLOW_TRACKING_URI=databricks://<profile>
+   MLFLOW_REGISTRY_URI=databricks-uc://<profile>
+   ```
 
-## Running Locally
+   The evaluation and deploy steps load `.env` for the project settings, but
+   the Databricks SDK reads `DATABRICKS_CONFIG_PROFILE` only from the
+   environment, so export the three values in your shell too.
 
-To test the agent locally:
-
-```bash
-make run
-```
-
-## Running Tests
-
-To run all tests:
-
-```bash
-make test
-```
-
-To run only unit tests:
+## Run locally
 
 ```bash
-make test-unit
+make run-local
 ```
 
-To run evaluation tests:
+## Tests
 
 ```bash
-make test-eval
+make test-unit   # tool tests, no workspace needed
+make test-eval   # LLM-judge evaluation, needs the workspace
+make test        # both
 ```
 
-## Deployment
+The evaluation passes when it completes, and you read the scores in the MLflow
+experiment (`/Shared/single-agent-system-exp` by default).
 
-To log the model to MLflow and deploy it as a Databricks Agent endpoint:
+## Deploy
 
 ```bash
 make deploy
 ```
+
+This logs a new model version, registers it as
+`workspace.default.single_agent_system` and deploys it to
+`single-agent-system-endpoint`. The endpoint takes up to 15 minutes to be
+ready.
+
+Model Serving installs the packages from `uv.lock` with its own minimum
+versions on top, for example `certifi>=2026.10.19`. If the endpoint fails with
+`Container build failed. Cause: user_pip_resolution`, read the build logs to
+find the package, update it with `uv lock --upgrade-package <package>` and
+deploy again:
+
+```bash
+databricks serving-endpoints build-logs single-agent-system-endpoint \
+  workspace-default-single_agent_system_<version> --profile <profile>
+```
+
+When the endpoint is ready, query it:
+
+```bash
+databricks api post /serving-endpoints/single-agent-system-endpoint/invocations --profile <profile> \
+  --json '{"input": [{"role": "user", "content": "Investigate the following IP Address: 3.92.45.47"}]}'
+```
+
+Use `databricks api post` rather than `databricks serving-endpoints query`. The
+`query` command drops the agent's `output` field and prints only the response
+ID.
+
+The endpoint scales to zero when it's idle. To remove it:
+
+```bash
+databricks serving-endpoints delete single-agent-system-endpoint --profile <profile>
+```
+
+For new agents, Databricks now recommends the Agent Bricks CLI, which deploys
+to Agent Runtime instead of Model Serving. Deploying with `agents.deploy()` is
+still supported. See
+[Deploy an agent](https://docs.databricks.com/aws/en/generative-ai/agent-framework/deploy-agent).
