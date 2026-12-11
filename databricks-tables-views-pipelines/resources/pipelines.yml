@@ -26,3 +26,7 @@ resources:
             path: ../src/silver/bookings_pipeline.sql
         - file:
             path: ../src/gold/batch_pipeline.sql
+      testing:
+        sources:
+          - glob:
+              include: ../tests/pipelines/**

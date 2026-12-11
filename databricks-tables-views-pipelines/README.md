@@ -90,6 +90,32 @@ The simulator's unit tests run without a workspace:
 uv run --no-project --with pytest python -m pytest tests/test_batches.py
 ```
 
+## Test the pipelines
+
+[tests/pipelines/](tests/pipelines/) has unit tests for the batch pipeline. They
+run its real SQL on a few booking changes in your workspace, and they read and
+write copies, so the real tables don't change. They check that a late change
+doesn't overwrite a newer one, that the update ID breaks a tie, that the history
+has one open version per booking, and that the month-end view counts a booking
+as it was on that day.
+
+You need the
+[pipeline unit testing](https://docs.databricks.com/aws/en/ldp/unit-testing)
+Beta in your workspace and Databricks CLI v1.27.0 or later. Deploy first,
+because the tests run the deployed code:
+
+```bash
+databricks bundle deploy
+databricks pipelines test batch
+```
+
+Each run is billed as a pipeline update. If it fails with
+`PIPELINE_TEST_NOT_ENABLED`, the Beta isn't on in your workspace.
+
+A test run doesn't get the pipeline's `configuration`, so the tests set
+`bronze_schema`, `silver_schema` and `gold_schema` themselves before they run
+the pipeline.
+
 ## Look at the data
 
 ```sql
@@ -136,6 +162,7 @@ src/silver/        live pipeline, batch pipeline, views
 src/gold/          batch pipeline, live views, views
 src/dashboard/     dashboard definition
 tests/             freshness check, data tests, simulator unit tests
+tests/pipelines/   pipeline unit tests
 images/            diagrams
 ```
 
