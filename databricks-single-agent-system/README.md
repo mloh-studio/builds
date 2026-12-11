@@ -32,7 +32,8 @@ deploy it.
 2. **Test and evaluate.**
    - Unit tests check the tools on their own.
    - The evaluation runs the agent on sample requests and scores the answers
-     with LLM judges from MLflow 3. The results go to an MLflow experiment in
+     with LLM judges from MLflow 3, plus a code check that each report stays
+     under 150 words for each IP address and has no tables. The results go to an MLflow experiment in
      your workspace, where you can review each answer and its score.
 3. **Log and register.** MLflow logs the agent's code, settings and
    dependencies as a model and registers it in Unity Catalog.
