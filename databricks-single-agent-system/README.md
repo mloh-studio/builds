@@ -147,6 +147,12 @@ Use `databricks api post` rather than `databricks serving-endpoints query`. The
 `query` command drops the agent's `output` field and prints only the response
 ID.
 
+Each deploy adds a version to the endpoint and keeps the earlier ones loaded
+at 0% traffic, so you can roll back by moving traffic. Old versions still
+count against your serving quota: on a free-tier workspace, the third version
+failed with "Quota Exceeded" until an old one was removed with
+`databricks serving-endpoints update-config`.
+
 The endpoint scales to zero when it's idle. To remove it:
 
 ```bash
@@ -157,3 +163,6 @@ For new agents, Databricks now recommends the Agent Bricks CLI, which deploys
 to Agent Runtime instead of Model Serving. Deploying with `agents.deploy()` is
 still supported. See
 [Deploy an agent](https://docs.databricks.com/aws/en/generative-ai/agent-framework/deploy-agent).
+
+[databricks-agent-runtime](../databricks-agent-runtime/) deploys the same agent
+to Agent Runtime and compares each stage of the life cycle.

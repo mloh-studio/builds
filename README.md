@@ -37,6 +37,13 @@ development to a Databricks agent endpoint. It has unit tests for its tools,
 LLM-as-a-judge evaluation logged to MLflow, and registers the agent in Unity
 Catalog before it is deployed.
 
+### [Agent Runtime](databricks-agent-runtime/)
+
+An IP investigation agent built with the Agent Bricks CLI and deployed to
+Agent Runtime. It returns a structured risk report, through a chat page for
+people and an API for other systems, and its prompt reaches production only
+after it passes an evaluation.
+
 ### [Agent ops](databricks-agent-ops/) (work in progress)
 
 Starting points for an agent app and an MCP server on Databricks Apps, built

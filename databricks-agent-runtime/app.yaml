@@ -1,0 +1,8 @@
+command: ["uv", "run", "start-server"]
+# `agentbricks deploy` adds this workspace's tracing and Runtime Store settings to the env below.
+# Don't commit those values: they are IDs for one workspace.
+env:
+  - name: AGENT_PROMPT_URI
+    value: "prompts:/workspace.default.cyber_agent_prompt@production"
+  - name: MLFLOW_REGISTRY_URI
+    value: "databricks-uc"
